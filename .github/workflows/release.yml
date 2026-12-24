@@ -1,0 +1,59 @@
+name: Build LIVE DOC installers
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Extract desktop source
+        run: Expand-Archive -Path LIVE-DOC-Windows-source.zip -DestinationPath .
+      - name: Build Windows installer
+        working-directory: LIVE-DOC-Windows
+        run: |
+          npm install
+          npm run dist:win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LIVE-DOC-Windows-Installer
+          path: LIVE-DOC-Windows/dist/*.exe
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Extract desktop source
+        run: unzip -q LIVE-DOC-Windows-source.zip
+      - name: Build macOS packages
+        working-directory: LIVE-DOC-Windows
+        run: |
+          npm install
+          npm run dist:mac
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LIVE-DOC-macOS-Packages
+          path: |
+            LIVE-DOC-Windows/dist/*.dmg
+            LIVE-DOC-Windows/dist/*.zip
+  publish-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/**/*
+          generate_release_notes: true
